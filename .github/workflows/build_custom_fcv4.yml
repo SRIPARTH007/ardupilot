@@ -1,0 +1,37 @@
+name: Build CustomFCv4 ArduPilot
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - custom-fcv4
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container: ardupilot/ardupilot-dev-chibios:v0.2.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build Bootloader and ArduCopter
+        shell: bash
+        run: |
+          git config --global --add safe.directory ${GITHUB_WORKSPACE}
+          export PATH="/opt/gcc-arm-none-eabi-10/bin:$PATH"
+          ./waf configure --board CustomFCv4 --bootloader
+          ./waf bootloader
+          mkdir -p Tools/bootloaders
+          cp build/CustomFCv4/bin/AP_Bootloader.bin Tools/bootloaders/CustomFCv4_bl.bin
+          ./waf configure --board CustomFCv4
+          ./waf copter
+          arm-none-eabi-objcopy -I binary -O ihex --change-addresses 0x08020000 build/CustomFCv4/bin/arducopter.bin build/CustomFCv4/bin/arducopter_app_only.hex
+      - name: Upload Firmware Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CustomFCv4-ArduCopter
+          path: |
+            build/CustomFCv4/bin/arducopter.apj
+            build/CustomFCv4/bin/arducopter_with_bl.hex
+            build/CustomFCv4/bin/arducopter_app_only.hex
+            build/CustomFCv4/bin/AP_Bootloader.bin
